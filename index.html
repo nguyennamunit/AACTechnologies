@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AACTechnologies - Quay thưởng Tết 2026</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Roboto:wght@300;400;500&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap" rel="stylesheet">
+    <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+</head>
+<body>
+    <img src="anh1.png" class="decor-img side-img img-left" alt="Hoa Mai Trái">
+    <img src="anh3.png" class="decor-img side-img img-left-bottom" alt="Năm Mới 2026">
+    <img src="anh2.png" class="decor-img side-img img-right" alt="Hoa Mai Phải">
+    <img src="anh5.png" class="decor-img img-top2-right" alt="Hoa Đào">
+    <img src="anh4.png" class="decor-img img-top-right" alt="Lì Xì">
+
+    <div class="brand-container">
+        <img src="logo2.png" alt="AAC Technologies" id="topLogo">
+    </div>
+
+    <button id="btnSettings" onclick="toggleSidebar()" title="Menu Hệ Thống">
+        🧧 MENU
+    </button>
+
+    <div class="admin-sidebar" id="adminPanel">
+        <div class="sidebar-header">
+            <h2>QUẢN TRỊ VIÊN</h2>
+            <button onclick="toggleSidebar()" class="close-sidebar">×</button>
+        </div>
+        
+        <div class="sidebar-tabs">
+            <button class="tab-btn active" onclick="switchTab('tab-winners')">DANH SÁCH</button>
+            <button class="tab-btn" onclick="switchTab('tab-config')">CẤU HÌNH</button>
+        </div>
+
+        <div id="tab-winners" class="tab-content active">
+            <div id="winnersList" class="winners-scroll">
+                </div>
+        </div>
+
+        <div id="tab-config" class="tab-content">
+            <div class="status-panel">
+                <div class="status-item" id="st-config">
+                    <span class="label">📂 Config:</span> 
+                    <span class="val loading">Đang kiểm tra...</span>
+                </div>
+                <div class="status-item" id="st-users">
+                    <span class="label">👥 Nhân sự:</span> 
+                    <span class="val loading">Đang kiểm tra...</span>
+                </div>
+                <div class="status-item" style="align-items: center; margin-top: 15px; border-top: 1px dashed #555; padding-top: 10px;">
+                    <span class="label" style="color: #ffaa00; font-weight: bold;">✨ Chế độ Lộc Bất Ngờ:</span>
+                    <label class="switch">
+                        <input type="checkbox" id="toggleLucky" onchange="toggleLuckyBtn()">
+                        <span class="slider round"></span>
+                    </label>
+                </div>
+            </div>
+            <div class="admin-controls">
+                <button id="btnExport" class="btn-action btn-success" onclick="exportWinners()" disabled>
+                    📥 Xuất Excel (Phiên này)
+                </button>
+                
+                <button class="btn-action btn-warning" onclick="confirmResetSession()">
+                    🔄 Làm Mới Danh Sách (Giữ Lịch Sử)
+                </button>
+                
+                <button class="btn-action" style="border-color: #00d2ff; color: #00d2ff;" onclick="showHistory()">
+                    📜 Xem & Quản Lý Lịch Sử
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="main-stage">
+        <div class="header-group">
+            <div class="sub-title">Công ty TNHH AAC Technologies Việt Nam</div>
+            <h1 class="main-title">Happy New Year</h1>
+            <div class="sub-title1">Vòng quay may mắn</div>
+        </div>
+
+        <div class="sphere-container" id="interactiveSphere" onclick="spin()">
+            <img src="logo.png" class="center-logo" alt="Logo AAC">
+            <div id="tagCloud"></div>
+        </div>
+    </div>
+
+    <button id="btnLucky" onclick="spinLucky()" style="display: none;">
+        ✨ LỘC BẤT NGỜ
+    </button>
+
+    <button id="btnSpinMain" onclick="spin()" disabled>
+        QUAY THƯỞNG 🌸
+    </button>
+
+    <div id="resultModal" class="modal-overlay">
+        <div class="modal-box tet-border">
+            <div class="modal-header">
+                <h3 id="modalPrizeName">GIẢI THƯỞNG</h3>
+            </div>
+            
+            <div class="modal-body-scroll">
+                <div class="grid-header-note"></div>
+                <div id="rollingGrid" class="rolling-grid"></div>
+            </div>
+
+            <div class="modal-footer">
+                <button id="btnCloseModal" class="btn-modal-action" onclick="closeModal()" disabled>ĐANG QUAY...</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="historyModal" class="modal-overlay">
+        <div class="modal-box" style="height: 85vh; max-width: 1000px; background: #2b0505;">
+            <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; padding: 15px 30px;">
+                <h3 style="margin: 0; font-size: 30px;">📜 NHẬT KÝ QUAY THƯỞNG (GỐC)</h3>
+                <button onclick="closeHistory()" style="background: none; border: none; color: #ffd700; font-size: 40px; cursor: pointer;">&times;</button>
+            </div>
+            
+            <div class="modal-body-scroll">
+                <div style="color: #ccc; font-style: italic; margin-bottom: 10px; text-align: center;">
+                    Dữ liệu này được lưu trữ vĩnh viễn và độc lập với màn hình quay thưởng.
+                </div>
+                <table class="history-table">
+                    <thead>
+                        <tr>
+                            <th>STT</th>
+                            <th>Thời gian</th>
+                            <th>Mã NV</th>
+                            <th>Họ Tên</th>
+                            <th>Giải Thưởng</th>
+                        </tr>
+                    </thead>
+                    <tbody id="historyTableBody">
+                        </tbody>
+                </table>
+            </div>
+
+            <div class="modal-footer" style="justify-content: space-between; padding: 15px 30px;">
+                <button class="btn-modal-action btn-danger" onclick="confirmDeletePermanentHistory()" style="background: #b30000; color: #fff; border: 1px solid #ff0000; font-size: 14px; padding: 10px 20px;">
+                    🗑️ XÓA DỮ LIỆU GỐC
+                </button>
+                
+                <div>
+                    <button class="btn-modal-action active" onclick="exportHistory()">📥 XUẤT TOÀN BỘ</button>
+                    <button class="btn-modal-action" onclick="closeHistory()" style="margin-left: 10px; background: #555; color: #fff;">ĐÓNG</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
