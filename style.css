@@ -125,6 +125,7 @@ body {
 .history-table tr:nth-child(even) { background: rgba(255, 255, 255, 0.05); }
 .history-table tr:hover { background: rgba(255, 215, 0, 0.2); }
 
+
 .switch { position: relative; display: inline-block; width: 50px; height: 24px; margin-left: 10px; }
 .switch input { opacity: 0; width: 0; height: 0; }
 .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #333; transition: .4s; border: 1px solid #555; border-radius: 24px; }

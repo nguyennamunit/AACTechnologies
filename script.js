@@ -1,6 +1,6 @@
-// ======================== LUCKY DRAW SYSTEM - SECURITY 2.0 ========================
-// Bảo mật 2 lớp: Reset phiên hiển thị & Xóa lịch sử gốc riêng biệt
-// =================================================================================
+// ======================== LUCKY DRAW SYSTEM - STABLE GOOGLE SHEET ========================
+// Tính năng: Quay thưởng + Lưu LocalStorage 2 lớp + Gửi Google Sheet theo lô (Batch)
+// =========================================================================================
 
 // --- CẤU HÌNH HỆ THỐNG ---
 const CONFIG = {
@@ -8,17 +8,19 @@ const CONFIG = {
     SCROLL_SPEED: 1500,
     MAX_VISUAL_TAGS: 200,
     GRID_COLS: 8,
-    // Key 1: Lưu phiên làm việc hiện tại (Có thể reset thoải mái)
+    // Key 1: Lưu phiên làm việc hiện tại
     STORAGE_KEY: 'luckyDrawData_AAC_SESSION_2026', 
-    // Key 2: Lưu lịch sử vĩnh viễn (Chỉ xóa khi vào sâu trong menu)
-    HISTORY_KEY: 'luckyDrawData_AAC_PERMANENT_LOG_2026' 
+    // Key 2: Lưu lịch sử vĩnh viễn
+    HISTORY_KEY: 'luckyDrawData_AAC_PERMANENT_LOG_2026',
+    // URL Google Apps Script (Hãy đảm bảo bạn đã Deploy bản mới nhất)
+    GOOGLE_SHEET_URL: 'https://script.google.com/macros/s/AKfycbzYzQsZ9NPfL_cAcUU2qzmJ1T593rH-4xN6qNFV6AYH_1yt7GSY48EXLDRtajl_ysXSPA/exec'
 };
 
 // --- BIẾN TOÀN CỤC ---
-let participants = [];      // Danh sách người chơi hiện tại (bị trừ dần khi trúng)
-let allParticipants = [];   // Tổng danh sách nhân viên gốc (để reset)
-let winners = [];           // Danh sách thắng CỦA PHIÊN NÀY (hiển thị sidebar)
-let lastSpinResults = [];   // Kết quả lượt quay vừa xong
+let participants = [];      
+let allParticipants = [];   
+let winners = [];           
+let lastSpinResults = [];   
 let currentPrizeConfig = null;
 let isSpinning = false;
 let rollInterval = null;
@@ -55,34 +57,31 @@ const dom = {
 // ======================== KHỞI TẠO HỆ THỐNG ========================
 window.addEventListener('DOMContentLoaded', async () => {
     console.log('🔧 Đang khởi tạo hệ thống...');
-    await handleSessionData(); // Chỉ load dữ liệu phiên
+    await handleSessionData(); 
     await loadData();
     animate();
     setupBeforeUnload();
     console.log('✅ Hệ thống đã sẵn sàng!');
 });
 
-// ======================== XỬ LÝ DỮ LIỆU PHIÊN (Key 1) ========================
+// ======================== XỬ LÝ DỮ LIỆU PHIÊN ========================
 async function handleSessionData() {
     const savedData = localStorage.getItem(CONFIG.STORAGE_KEY);
     
     if (savedData) {
         try {
             const data = JSON.parse(savedData);
-            // Kiểm tra thời gian để cảnh báo nếu phiên quá cũ (> 24h)
             const now = new Date();
             const savedTime = new Date(data.timestamp);
             const hoursDiff = (now - savedTime) / (1000 * 60 * 60);
             
             if (hoursDiff > 24) {
-                // Tự động reset phiên nếu quá cũ, nhưng KHÔNG xóa lịch sử gốc
                 console.log('🗑️ Phiên cũ > 24h, tự động làm mới...');
                 localStorage.removeItem(CONFIG.STORAGE_KEY);
                 hasSessionData = false;
                 return;
             }
             
-            // Hỏi người dùng có muốn phục hồi phiên cũ không
             const userChoice = confirm(
                 `🕐 KHÔI PHỤC PHIÊN LÀM VIỆC?\n\n` +
                 `Hệ thống phát hiện phiên quay lúc: ${savedTime.toLocaleTimeString()}\n` +
@@ -113,7 +112,6 @@ async function handleSessionData() {
 
 // ======================== TẢI DỮ LIỆU TỪ FILE ========================
 async function loadData() {
-    // 1. Config
     try {
         const res = await fetch('./config.json');
         if (res.ok) {
@@ -123,7 +121,6 @@ async function loadData() {
         }
     } catch (error) { console.error(error); updateStatus('st-config', '❌ Lỗi config', 'error'); }
     
-    // 2. Nhân sự
     try {
         const data = await fetchExcelFile('./nhansu.xlsx');
         const rawList = data.slice(1)
@@ -132,7 +129,6 @@ async function loadData() {
         
         allParticipants = [...rawList];
         
-        // Nếu là phiên mới, load full nhân sự vào participants
         if (!hasSessionData) {
             participants = [...rawList];
         }
@@ -143,11 +139,9 @@ async function loadData() {
     } catch (error) { console.error(error); updateStatus('st-users', '❌ Lỗi Excel', 'error'); }
 }
 
-// ======================== LƯU TRỮ (QUAN TRỌNG: LƯU 2 NƠI) ========================
+// ======================== LƯU TRỮ & GOOGLE SHEET ========================
 function saveData() {
     const now = new Date();
-    
-    // 1. Lưu Phiên (Session) -> Để hiển thị và phục hồi khi F5
     const sessionData = {
         winners: winners,
         participants: participants,
@@ -159,16 +153,42 @@ function saveData() {
 }
 
 function appendToPermanentHistory(newWinners) {
-    // 2. Lưu Lịch Sử Gốc (Permanent History) -> Chỉ lưu thêm, không bao giờ ghi đè bằng danh sách rỗng
     let currentHistory = [];
     const historyJson = localStorage.getItem(CONFIG.HISTORY_KEY);
     if (historyJson) {
         try { currentHistory = JSON.parse(historyJson); } catch(e) {}
     }
-    
-    // Nối thêm người thắng mới vào lịch sử gốc
     currentHistory = currentHistory.concat(newWinners);
     localStorage.setItem(CONFIG.HISTORY_KEY, JSON.stringify(currentHistory));
+}
+
+// --- HÀM GỬI BATCH (GỬI LÔ) ĐI GOOGLE SHEET ---
+// Hàm này nhận vào 1 mảng danh sách người trúng và gửi 1 lần duy nhất
+function sendBatchToGoogleSheet(winnersArray) {
+    if (!CONFIG.GOOGLE_SHEET_URL || !winnersArray || winnersArray.length === 0) return;
+
+    // Chuẩn bị gói dữ liệu
+    const payload = {
+        data: winnersArray.map(w => ({
+            id: w.id,
+            name: w.name,
+            prize: w.prizeName
+        }))
+    };
+
+    console.log(`☁️ Đang gửi ${winnersArray.length} người lên Google Sheet...`);
+
+    // Gửi đi (Fire & Forget)
+    fetch(CONFIG.GOOGLE_SHEET_URL, {
+        method: "POST",
+        mode: "no-cors", 
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+    }).then(() => {
+        console.log("✅ Đã gửi thành công lên Google Sheet!");
+    }).catch(err => {
+        console.error("❌ Lỗi gửi Google Sheet:", err);
+    });
 }
 
 // ======================== LOGIC QUAY THƯỞNG ========================
@@ -190,7 +210,7 @@ function spin() {
             alert("Lỗi số lượng!"); isSpinning=false; setButtonsState(false); return;
         }
         
-        // Chọn người thắng
+        // 1. CHỐT DANH SÁCH NGƯỜI TRÚNG (BATCH)
         let batchWinners = shuffled.slice(0, count).map(w => ({
             ...w,
             prizeName: currentPrizeConfig.name,
@@ -203,13 +223,13 @@ function spin() {
         participants = participants.filter(p => !ids.has(p.id));
         currentPrizeConfig.quantity -= count;
         
-        // Thêm vào danh sách hiển thị phiên nay
         winners = winners.concat(batchWinners);
         lastSpinResults = batchWinners;
         
-        // ==> LƯU DỮ LIỆU
+        // 2. LƯU DỮ LIỆU (Local & Cloud)
         saveData(); // Lưu session
         appendToPermanentHistory(batchWinners); // Lưu lịch sử gốc
+        sendBatchToGoogleSheet(batchWinners); // <--- GỬI 1 LẦN TOÀN BỘ LÔ 350 NGƯỜI
         
         updateSidebar();
         
@@ -243,8 +263,11 @@ function spinLucky() {
         lastSpinResults = [luckyPerson];
         winners.push(luckyPerson);
         
+        // Lưu dữ liệu
         saveData(); 
-        appendToPermanentHistory([luckyPerson]); // Lưu lịch sử gốc
+        appendToPermanentHistory([luckyPerson]);
+        sendBatchToGoogleSheet([luckyPerson]); // Gửi lô (dù chỉ có 1 người)
+        
         updateSidebar();
         
         setTimeout(() => {
@@ -257,37 +280,26 @@ function spinLucky() {
     }, 50);
 }
 
-// ======================== LỚP BẢO MẬT 1: LÀM MỚI PHIÊN (MENU CHÍNH) ========================
+// ======================== QUẢN LÝ UI & RESET ========================
 function confirmResetSession() {
-    if (confirm(
-        "🔄 LÀM MỚI MÀN HÌNH?\n\n" +
-        "• Danh sách hiển thị bên phải sẽ bị xóa.\n" +
-        "• Dữ liệu người chơi sẽ được nạp lại từ đầu.\n" +
-        "• NHƯNG: Lịch sử trúng thưởng trong 'Xem Lịch Sử' VẪN ĐƯỢC GIỮ NGUYÊN.\n\n" +
-        "Bạn muốn tiếp tục không?"
-    )) {
-        // Chỉ xóa key Session, giữ nguyên key History
+    if (confirm("🔄 LÀM MỚI MÀN HÌNH?\n\n(Dữ liệu Google Sheet và Lịch Sử Gốc KHÔNG bị ảnh hưởng)\n\nTiếp tục?")) {
         localStorage.removeItem(CONFIG.STORAGE_KEY);
         location.reload();
     }
 }
 
-// ======================== LỚP BẢO MẬT 2: XÓA VĨNH VIỄN (TRONG MODAL) ========================
 function showHistory() {
     const tbody = document.getElementById('historyTableBody');
     const modal = document.getElementById('historyModal');
     if (!tbody || !modal) return;
 
     tbody.innerHTML = '';
-    
-    // Lấy dữ liệu từ HISTORY_KEY (Gốc) chứ không phải từ winners (Session)
     let fullHistory = [];
     const historyJson = localStorage.getItem(CONFIG.HISTORY_KEY);
     if (historyJson) {
         try { fullHistory = JSON.parse(historyJson); } catch(e) {}
     }
     
-    // Đảo ngược để mới nhất lên đầu
     fullHistory.reverse();
 
     if (fullHistory.length === 0) {
@@ -309,28 +321,22 @@ function showHistory() {
 }
 
 function confirmDeletePermanentHistory() {
-    const code = prompt("🚨 BÁO ĐỘNG ĐỎ: XÓA DỮ LIỆU GỐC 🚨\n\nBạn đang yêu cầu xóa vĩnh viễn toàn bộ lịch sử trúng thưởng.\nHành động này không thể phục hồi.\n\nNhập chữ 'XOA' để xác nhận:");
+    const code = prompt("🚨 XÓA DỮ LIỆU GỐC TRÊN MÁY 🚨\n\nLưu ý: Hành động này KHÔNG xóa dữ liệu trên Google Sheet.\nNhập 'XOA' để xác nhận:");
     
     if (code && code.toUpperCase() === 'XOA') {
-        // Xóa cả 2 Key
         localStorage.removeItem(CONFIG.HISTORY_KEY);
         localStorage.removeItem(CONFIG.STORAGE_KEY);
-        alert("Đã xóa sạch toàn bộ dữ liệu hệ thống.");
+        alert("Đã xóa sạch dữ liệu trên máy tính.");
         location.reload();
-    } else if (code !== null) {
-        alert("Mã xác nhận không đúng. Hủy bỏ.");
     }
 }
 
-// ======================== XUẤT EXCEL TOÀN BỘ LỊCH SỬ ========================
 async function exportHistory() {
     let fullHistory = [];
     const historyJson = localStorage.getItem(CONFIG.HISTORY_KEY);
-    if (historyJson) {
-        try { fullHistory = JSON.parse(historyJson); } catch(e) {}
-    }
+    if (historyJson) { try { fullHistory = JSON.parse(historyJson); } catch(e) {} }
 
-    if (fullHistory.length === 0) { alert("Chưa có lịch sử để xuất!"); return; }
+    if (fullHistory.length === 0) { alert("Chưa có lịch sử!"); return; }
     
     let csvContent = "\uFEFFSTT,Mã Nhân Viên,Họ Và Tên,Giải Thưởng,Thời Gian,Ngày\n";
     fullHistory.forEach((w, index) => { 
@@ -341,7 +347,6 @@ async function exportHistory() {
 }
 
 function exportWinners() {
-    // Xuất phiên hiện tại
     if (winners.length === 0) { alert("Phiên này chưa có kết quả!"); return; }
     let csvContent = "\uFEFFMã Nhân Viên,Họ Và Tên,Giải Thưởng,Thời Gian,Ngày\n";
     winners.forEach(w => { 
