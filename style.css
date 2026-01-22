@@ -16,7 +16,7 @@ body {
     overflow: hidden; 
     display: flex;
     background-image: 
-        radial-gradient(circle at 50% 50%, #d90429 0%, #3a0000 100%),
+        radial-gradient(circle at 50% 50%, #d42727 0%, #c33535 100%),
         linear-gradient(rgba(255, 215, 0, 0.05) 1px, transparent 1px),
         linear-gradient(90deg, rgba(255, 215, 0, 0.05) 1px, transparent 1px);
     background-size: 100% 100%, 20px 20px, 20px 20px;
