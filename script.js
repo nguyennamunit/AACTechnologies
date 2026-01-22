@@ -139,7 +139,6 @@ async function loadData() {
     } catch (error) { console.error(error); updateStatus('st-users', '❌ Lỗi Excel', 'error'); }
 }
 
-// ======================== LƯU TRỮ & GOOGLE SHEET ========================
 function saveData() {
     const now = new Date();
     const sessionData = {
